@@ -1,0 +1,12 @@
+{
+  "name": "xfire-zafo-mods-server",
+  "version": "1.4.4",
+  "description": "XFire 1.4.4 multiplayer gameplay server with two-sided 1v1 spawning (Side A vs Side B).",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

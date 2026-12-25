@@ -1,0 +1,382 @@
+[
+  {
+    "key": "tie_shirt",
+    "effectKey": "tie_shirt",
+    "category": "clothes",
+    "name": "تيشورت بربطة عنق",
+    "price": 30,
+    "description": "",
+    "icon": "👔",
+    "active": true
+  },
+  {
+    "key": "pajama_top",
+    "effectKey": "pajama_top",
+    "category": "clothes",
+    "name": "تيشورت النوم",
+    "price": 72,
+    "description": "",
+    "icon": "🌙",
+    "active": true
+  },
+  {
+    "key": "cargo_pants",
+    "effectKey": "cargo_pants",
+    "category": "clothes",
+    "name": "سروال كارجو",
+    "price": 40,
+    "description": "",
+    "icon": "👖",
+    "active": true
+  },
+  {
+    "key": "rich_top",
+    "effectKey": "rich_top",
+    "category": "clothes",
+    "name": "تيشورت أثرياء",
+    "price": 90,
+    "description": "",
+    "icon": "💎",
+    "active": true
+  },
+  {
+    "key": "rich_pants",
+    "effectKey": "rich_pants",
+    "category": "clothes",
+    "name": "سروال أثرياء",
+    "price": 90,
+    "description": "",
+    "icon": "👑",
+    "active": true
+  },
+  {
+    "key": "ninja_top",
+    "effectKey": "ninja_top",
+    "category": "clothes",
+    "name": "تيشورت نينجا",
+    "price": 55,
+    "description": "",
+    "icon": "🥷",
+    "active": true
+  },
+  {
+    "key": "ninja_pants",
+    "effectKey": "ninja_pants",
+    "category": "clothes",
+    "name": "سروال نينجا",
+    "price": 45,
+    "description": "",
+    "icon": "🥷",
+    "active": true
+  },
+  {
+    "key": "bald",
+    "effectKey": "bald",
+    "category": "hair",
+    "name": "صلعة",
+    "price": 10,
+    "description": "",
+    "icon": "💈",
+    "active": true
+  },
+  {
+    "key": "resko",
+    "effectKey": "resko",
+    "category": "hair",
+    "name": "RESKO",
+    "price": 150,
+    "description": "",
+    "icon": "⚡",
+    "active": true
+  },
+  {
+    "key": "riski",
+    "effectKey": "riski",
+    "category": "hair",
+    "name": "RISKI",
+    "price": 110,
+    "description": "",
+    "icon": "🌸",
+    "active": true
+  },
+  {
+    "key": "dance_laugh",
+    "effectKey": "dance_laugh",
+    "category": "dances",
+    "name": "رقصة ضحكة",
+    "price": 60,
+    "description": "",
+    "icon": "😄",
+    "active": true
+  },
+  {
+    "key": "dance_car",
+    "effectKey": "dance_car",
+    "category": "dances",
+    "name": "رقصة السيارة",
+    "price": 270,
+    "description": "",
+    "icon": "🚗",
+    "active": true
+  },
+  {
+    "key": "dance_sleep",
+    "effectKey": "dance_sleep",
+    "category": "dances",
+    "name": "رقصة النوم",
+    "price": 180,
+    "description": "",
+    "icon": "😴",
+    "active": true
+  },
+  {
+    "key": "dance_stars",
+    "effectKey": "dance_stars",
+    "category": "dances",
+    "name": "رقصة رمي النجوم",
+    "price": 180,
+    "description": "",
+    "icon": "🌟",
+    "active": true
+  },
+  {
+    "key": "dance_ssj",
+    "effectKey": "dance_ssj",
+    "category": "dances",
+    "name": "تحول سوبر سايان",
+    "price": 420,
+    "description": "",
+    "icon": "⚡",
+    "active": true
+  },
+  {
+    "key": "dance_robo",
+    "effectKey": "dance_robo",
+    "category": "dances",
+    "name": "تحول الروبوت الأزرق",
+    "price": 1000,
+    "description": "",
+    "icon": "🤖",
+    "active": true
+  },
+  {
+    "key": "dance_taunt",
+    "effectKey": "dance_taunt",
+    "category": "dances",
+    "name": "رقصة استفزاز",
+    "price": 66,
+    "description": "",
+    "icon": "💪",
+    "active": true
+  },
+  {
+    "key": "dance_sword",
+    "effectKey": "dance_sword",
+    "category": "dances",
+    "name": "رقصة السيف",
+    "price": 150,
+    "description": "",
+    "icon": "⚔️",
+    "active": true
+  },
+  {
+    "key": "dance_ninja",
+    "effectKey": "dance_ninja",
+    "category": "dances",
+    "name": "رقصة نينجا",
+    "price": 120,
+    "description": "",
+    "icon": "🥷",
+    "active": true
+  },
+  {
+    "key": "dance_swim",
+    "effectKey": "dance_swim",
+    "category": "dances",
+    "name": "رقصة لوح الأمواج",
+    "price": 220,
+    "description": "",
+    "icon": "🌊",
+    "active": true
+  },
+  {
+    "key": "dance_win",
+    "effectKey": "dance_win",
+    "category": "dances",
+    "name": "رقصة فوز اللاعب",
+    "price": 0,
+    "description": "",
+    "icon": "🏆",
+    "active": false
+  },
+  {
+    "key": "skin_ak_dragon",
+    "effectKey": "skin_ak_dragon",
+    "category": "skins",
+    "name": "سكن التنين الأزرق — AK",
+    "price": 150,
+    "description": "",
+    "icon": "🐉",
+    "active": true
+  },
+  {
+    "key": "skin_sg_volcano",
+    "effectKey": "skin_sg_volcano",
+    "category": "skins",
+    "name": "سكن البركان الأحمر — شوتغن",
+    "price": 170,
+    "description": "",
+    "icon": "🌋",
+    "active": true
+  },
+  {
+    "key": "outfit_gentleman",
+    "effectKey": "outfit_gentleman",
+    "category": "outfits",
+    "name": "zafo",
+    "price": 230,
+    "description": "",
+    "icon": "👔",
+    "active": true
+  },
+  {
+    "key": "outfit_bluewarrior",
+    "effectKey": "outfit_bluewarrior",
+    "category": "outfits",
+    "name": "فيجيتو",
+    "price": 220,
+    "description": "",
+    "icon": "🔵",
+    "active": true
+  },
+  {
+    "key": "outfit_samurai",
+    "effectKey": "outfit_samurai",
+    "category": "outfits",
+    "name": "ساموراي",
+    "price": 135,
+    "description": "",
+    "icon": "⚔️",
+    "active": true
+  },
+  {
+    "key": "avatar_asd",
+    "effectKey": "avatar_asd",
+    "category": "avatars",
+    "name": "صورة بروفايل (asd)",
+    "price": 10,
+    "description": "",
+    "icon": "🖼️",
+    "active": true
+  },
+  {
+    "key": "avatar_mm",
+    "effectKey": "avatar_mm",
+    "category": "avatars",
+    "name": "صورة بروفايل (rita)",
+    "price": 40,
+    "description": "",
+    "icon": "🖼️",
+    "active": true
+  },
+  {
+    "key": "avatar_mmm",
+    "effectKey": "avatar_mmm",
+    "category": "avatars",
+    "name": "صورة بروفايل (Zafo)",
+    "price": 40,
+    "description": "",
+    "icon": "🖼️",
+    "active": true
+  },
+  {
+    "key": "avatar_gito",
+    "effectKey": "avatar_gito",
+    "category": "avatars",
+    "name": "صورة بروفايل (Vegito)",
+    "price": 40,
+    "description": "",
+    "icon": "🖼️",
+    "active": true
+  },
+  {
+    "key": "avatar_ninja",
+    "effectKey": "avatar_ninja",
+    "category": "avatars",
+    "name": "صورة بروفايل (Ninja)",
+    "price": 45,
+    "description": "",
+    "icon": "🥷",
+    "active": true
+  },
+  {
+    "key": "badge_star",
+    "effectKey": "badge_star",
+    "category": "avatars",
+    "name": "شارة",
+    "price": 1,
+    "description": "",
+    "icon": "⭐",
+    "active": true
+  },
+  {
+    "key": "robot",
+    "effectKey": "robot",
+    "category": "accessories",
+    "name": "قناع الروبوت",
+    "price": 100,
+    "description": "",
+    "icon": "🤖",
+    "active": true
+  },
+  {
+    "key": "mask2",
+    "effectKey": "mask2",
+    "category": "accessories",
+    "name": "قناع فأر",
+    "price": 40,
+    "description": "",
+    "icon": "🐭",
+    "active": true
+  },
+  {
+    "key": "mask3",
+    "effectKey": "mask3",
+    "category": "accessories",
+    "name": "قناع الفراشة",
+    "price": 90,
+    "description": "",
+    "icon": "🦋",
+    "active": true
+  },
+  {
+    "key": "mask4",
+    "effectKey": "mask4",
+    "category": "accessories",
+    "name": "قناع محاربة",
+    "price": 120,
+    "description": "",
+    "icon": "⚔️",
+    "active": true
+  },
+  {
+    "key": "rizo",
+    "effectKey": "rizo",
+    "category": "accessories",
+    "name": "قناع ريزو",
+    "price": 120,
+    "description": "",
+    "icon": "👹",
+    "active": true
+  },
+  {
+    "key": "ninja",
+    "effectKey": "ninja",
+    "category": "accessories",
+    "name": "قناع نينجا",
+    "price": 110,
+    "description": "",
+    "icon": "🥷",
+    "active": true
+  }
+]
