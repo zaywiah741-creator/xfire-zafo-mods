@@ -9361,15 +9361,7 @@ const Auth = {
     [authUserInp, authPassInp].forEach(inp => inp.addEventListener('keydown', e=>{ if(e.key === 'Enter') this.submit('login'); }));
     logoutBtn.addEventListener('click', ()=> this.logout());
 
-    if(!Net.url){ this.resolved = true; grantGuest(); }   // no game server configured: skip accounts entirely, play as a guest
-    document.getElementById('authGuestBtn').addEventListener('click', ()=> this.guestFallback(true));
-    const chk = ()=>{                          // server unreachable -> enter as guest automatically (unless the player is typing / connecting)
-      if(this.resolved) return;
-      const typing = authUserInp.value || authPassInp.value || this.queuedSubmit || this.pendingMode;
-      if(!Net.connected && !typing && this.videoDone && (this.netFails >= 1 || performance.now() > 7000)) this.guestFallback(false);
-      else setTimeout(chk, 1500);
-    };
-    setTimeout(chk, 3000);
+    document.getElementById('authGuestBtn').style.display = 'none';
     updateLogoutBtnUI();
   },
 
@@ -9392,13 +9384,9 @@ const Auth = {
     }
     this.refreshUI();
   },
-  guestFallback(manual){
-    if(this.resolved) return;
-    this.resolved = true; this.pendingMode = null; this.queuedSubmit = null;
-    grantGuest();
-    setAuthBtnsBusy(false);
-    showToast(manual ? 'دخلت كضيف — رصيدك 999999' : 'لا يوجد سيرفر — تلعب بدون إنترنت ضد البوتات (999999 توكن)');
-    this.finish();
+  guestFallback(){
+    showToast('يجب تسجيل الدخول أو إنشاء حساب للعب أونلاين');
+    this.refreshUI();
   },
   onNetClose(){
     this.netFails++;
@@ -9458,7 +9446,7 @@ const Auth = {
     authHint.style.display = (Net.connected || !Net.url) ? 'none' : 'block';
     if(!Net.connected && Net.url) authHint.textContent = 'جارِ الاتصال بالسيرفر…';
     authBox.style.display = 'flex';
-    document.getElementById('authGuestBtn').style.display = (!Net.connected && Net.url) ? 'block' : 'none';
+    document.getElementById('authGuestBtn').style.display = 'none';
   },
 
   finish(){
