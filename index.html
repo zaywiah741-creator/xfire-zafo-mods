@@ -9410,6 +9410,7 @@ const Auth = {
   onOk(m){
     authUser = m.user; authToken = m.token;
     if(guestGrant){ guestGrant = false; tokens = realTokens; updateTokensUI(); }   // leaving guest mode: back to the real balance
+    if(Number.isFinite(Number(m.tokensBalance))){ tokens = Math.max(0, Number(m.tokensBalance)); realTokens = tokens; updateTokensUI(); }
     try{ localStorage.setItem(AUTH_KEY, JSON.stringify({ user:authUser, token:authToken })); }catch(e){}
     this.resolved = true; this.pendingMode = null;
     accountName = m.user;

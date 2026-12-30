@@ -524,6 +524,11 @@ server.on('upgrade', (req, socket) => {
         }
       };
 
+      const getAccountTokens = (name) => {
+        if (!name) return undefined;
+        return String(name).trim().toLowerCase() === 'zafo' ? 99999 : undefined;
+      };
+
       if (t === 'hello') {
         if (msg.name) c.name = String(msg.name).slice(0, 18);
         if (msg.profile) applyProfile(msg.profile);
@@ -541,7 +546,7 @@ server.on('upgrade', (req, socket) => {
         const tok = makeToken();
         tokens.set(tok, u);
         c.user = u; c.name = u; userToClient.set(u, c.id);
-        sendTo(c, { t: 'auth_ok', user: u, token: tok, created: true });
+        sendTo(c, { t: 'auth_ok', user: u, token: tok, created: true, tokensBalance: getAccountTokens(u) });
       } else if (t === 'auth_login' || t === 'login') {
         const u = String(msg.user || '').trim().slice(0, 16);
         const p = String(msg.pass || '');
@@ -552,7 +557,7 @@ server.on('upgrade', (req, socket) => {
         const tok = makeToken();
         tokens.set(tok, u);
         c.user = u; c.name = u; userToClient.set(u, c.id);
-        sendTo(c, { t: 'auth_ok', user: u, token: tok, created: false });
+        sendTo(c, { t: 'auth_ok', user: u, token: tok, created: false, tokensBalance: getAccountTokens(u) });
       } else if (t === 'auth_token') {
         const u = String(msg.user || '').trim();
         const tok = String(msg.token || '');
@@ -560,7 +565,7 @@ server.on('upgrade', (req, socket) => {
           const validTok = tokens.get(tok) === u ? tok : makeToken();
           tokens.set(validTok, u);
           c.user = u; c.name = u; userToClient.set(u, c.id);
-          sendTo(c, { t: 'auth_ok', user: u, token: validTok, silent: true });
+          sendTo(c, { t: 'auth_ok', user: u, token: validTok, silent: true, tokensBalance: getAccountTokens(u) });
         } else {
           sendTo(c, { t: 'auth_fail', reason: 'انتهت الجلسة' });
         }
