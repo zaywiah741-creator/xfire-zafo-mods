@@ -444,6 +444,11 @@ const MIME = {
 
 const server = http.createServer((req, res) => {
   const rawUrl = decodeURIComponent((req.url || '/').split('?')[0]);
+  if (rawUrl === '/favicon.ico') {
+    res.writeHead(204);
+    res.end();
+    return;
+  }
   if (rawUrl === '/api/status') {
     res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
     res.end(JSON.stringify({
@@ -508,10 +513,23 @@ server.on('upgrade', (req, socket) => {
       let msg; try { msg = JSON.parse(text); } catch (_) { return; }
       const t = msg.t;
 
+      const applyProfile = (prof) => {
+        if (!prof || typeof prof !== 'object') return;
+        c.profile = Object.assign({}, c.profile || {}, prof);
+        const m = c.matchId ? matches.get(c.matchId) : null;
+        const p = m ? m.players.get(c.id) : null;
+        if (p) {
+          p.profile = c.profile;
+          broadcastMatch(m, { t: 'player_state', matchId: m.id, player: serializePlayer(p, Date.now()), serverTime: Date.now() });
+        }
+      };
+
       if (t === 'hello') {
         if (msg.name) c.name = String(msg.name).slice(0, 18);
-        if (msg.profile) c.profile = msg.profile;
+        if (msg.profile) applyProfile(msg.profile);
         if (msg.avatar) c.avatar = msg.avatar;
+      } else if (t === 'profile_set') {
+        applyProfile(msg.profile || msg.look);
       } else if (t === 'auth_register' || t === 'register') {
         const u = String(msg.user || '').trim().slice(0, 16);
         const p = String(msg.pass || '');
@@ -551,16 +569,13 @@ server.on('upgrade', (req, socket) => {
         if (msg.name) c.name = String(msg.name).slice(0, 18);
         const others = [...clients.values()].filter(x => x.id !== c.id && x.room === c.room && !x.closed).map(x => ({ id: x.id, name: x.name }));
         sendTo(c, { t: 'welcome', id: c.id, players: others });
-      } else if (t === 'match_queue') {
+      } else if (t === 'match_queue' || t === 'match_join' || t === 'match_group_ready') {
+        if (msg.name) c.name = String(msg.name).slice(0, 18);
+        if (msg.profile) applyProfile(msg.profile);
         const mode = msg.mode === 'br' ? 'br' : '1v1';
         const q = mode === '1v1' ? queue1v1 : queueBR;
         if (!q.includes(c.id)) q.push(c.id);
-        sendTo(c, { t: 'match_queue', mode });
-        tryMatchmake(mode);
-      } else if (t === 'match_group_ready') {
-        const mode = '1v1';
-        if (!queue1v1.includes(c.id)) queue1v1.push(c.id);
-        sendTo(c, { t: 'match_waiting' });
+        sendTo(c, { t: t === 'match_group_ready' ? 'match_waiting' : 'match_queue', mode });
         tryMatchmake(mode);
       } else if (t === 'match_ready') {
         const m = c.matchId ? matches.get(c.matchId) : null;
@@ -582,8 +597,13 @@ server.on('upgrade', (req, socket) => {
         p.pitch = Number(msg.pitch) || 0;
         p.crouch = !!msg.crouch;
         p.jump = !!msg.jump;
-        p.animation = String(msg.animation || 'idle').slice(0, 16);
-        p.emote = msg.emote ? String(msg.emote).slice(0, 24) : null;
+        if (msg.emote) {
+          p.emote = String(msg.emote).slice(0, 24);
+          p.animation = 'emote';
+        } else {
+          p.emote = null;
+          p.animation = String(msg.animation || 'idle').slice(0, 16);
+        }
         // Enforce opposite pen clamping during prep phase
         if (m.phase === 'prep' && m.mode === '1v1') {
           p.x = Math.max(-3.6, Math.min(3.6, p.x));
@@ -611,13 +631,42 @@ server.on('upgrade', (req, socket) => {
         p.emote = t === 'emote' ? String(msg.key || '').slice(0, 24) : null;
         p.animation = p.emote ? 'emote' : 'idle';
         broadcastMatch(m, { t: 'player_emote', matchId: m.id, playerId: p.id, key: p.emote });
-      } else if (t === 'who') {
-        const list = [...clients.values()].filter(x => !x.closed).map(x => ({ name: x.name, avatar: x.avatar }));
-        sendTo(c, { t: 'who_res', list });
-      } else if (t === 'dm' && msg.to) {
+      } else if (t === 'heal_start') {
+        const m = c.matchId ? matches.get(c.matchId) : null;
+        const p = m ? m.players.get(c.id) : null;
+        if (!p || !p.alive || p.medkits <= 0 || p.hp >= MAX_HP) {
+          return sendTo(c, { t: 'match_error', reason: 'heal_unavailable' });
+        }
+        p.medkits--;
+        sendTo(c, { t: 'heal_started', medkits: p.medkits });
+        p.healTimer = setTimeout(() => {
+          if (!p.alive) return;
+          const healed = Math.min(50, MAX_HP - p.hp);
+          p.hp = Math.min(MAX_HP, p.hp + 50);
+          sendTo(c, { t: 'heal_done', hp: p.hp, medkits: p.medkits, healed });
+        }, 3000);
+      } else if (t === 'heal_cancel') {
+        const m = c.matchId ? matches.get(c.matchId) : null;
+        const p = m ? m.players.get(c.id) : null;
+        if (p && p.healTimer) { clearTimeout(p.healTimer); p.healTimer = null; sendTo(c, { t: 'heal_cancelled' }); }
+      } else if (t === 'look_set') {
+        if (msg.look) applyProfile(msg.look);
+        const tid = msg.to ? userToClient.get(msg.to) : null;
+        const tc = tid ? clients.get(tid) : null;
+        if (tc && !tc.closed) sendTo(tc, { t: 'look_set', from: c.name, look: msg.look || c.profile });
+      } else if (t === 'look_req' && msg.to) {
         const tid = userToClient.get(msg.to);
         const tc = tid ? clients.get(tid) : null;
-        if (tc && !tc.closed) sendTo(tc, { t: 'dm', from: c.name, id: msg.id, text: String(msg.text || '').slice(0, 300) });
+        if (tc && !tc.closed) sendTo(tc, { t: 'look_req', from: c.name });
+      } else if (t === 'who') {
+        const list = [...clients.values()].filter(x => !x.closed).map(x => ({ name: x.name, avatar: x.avatar, look: x.profile }));
+        sendTo(c, { t: 'who_res', list });
+      } else if (t === 'ping') {
+        sendTo(c, { t: 'pong', ts: msg.ts });
+      } else if ((t === 'dm' || t === 'dm_ack' || t === 'dm_typing' || t === 'freq' || t === 'freq_ans' || t === 'sq_inv' || t === 'sq_ans' || t === 'sq_leave') && msg.to) {
+        const tid = userToClient.get(msg.to);
+        const tc = tid ? clients.get(tid) : null;
+        if (tc && !tc.closed) sendTo(tc, Object.assign({}, msg, { from: c.name }));
       }
     });
     buf = res.rest;

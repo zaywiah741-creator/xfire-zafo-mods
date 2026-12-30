@@ -14,17 +14,39 @@
   const toNumber=(v,f=0)=>Number.isFinite(Number(v))?Number(v):f;
   const finite=(v)=>Number.isFinite(Number(v));
 
+  function currentProfile(){
+    try{
+      const look=SquadStage&&SquadStage.myLook?SquadStage.myLook():null;
+      const a=G.appearance||{};
+      return {
+        gender:a.gender||'boy',
+        hair:look&&look.h||a.hair||'default',
+        mask:look?look.m:(a.mask||null),
+        top:look&&look.t||a.top||'default',
+        bottom:look&&look.b||a.bottom||'default',
+        outfit:look&&look.o||a.outfit||null,
+        g:look&&look.g||a.gender||'boy',
+        h:look&&look.h||a.hair||'default',
+        m:look?look.m:(a.mask||null),
+        t:look&&look.t||a.top||'default',
+        b:look&&look.b||a.bottom||'default',
+        o:look&&look.o||a.outfit||null,
+        appearance:a
+      };
+    }catch(e){ return G.appearance||{}; }
+  }
   function beginMatchmaking(){
     if(!Net.connected||!isAuthed()||M.suspended||G.mode!=='game'||M.active||M.ended)return;
+    const profile=currentProfile();
     const room=roomSession();
     if(room&&room.roomId&&room.matchId){
       M.roomId=String(room.roomId);M.matchId=String(room.matchId);
-      send('match_join',{protocol:BUILD,roomId:M.roomId,matchId:M.matchId});
+      send('match_join',{protocol:BUILD,roomId:M.roomId,matchId:M.matchId,profile,name:G.accountName||'لاعب'});
       return;
     }
-    if(Net.mmRoom){send('match_group_ready',{room:String(Net.mmRoom)});return;}
+    if(Net.mmRoom){send('match_group_ready',{room:String(Net.mmRoom),profile,name:G.accountName||'لاعب'});return;}
     const mode=G.gameMode==='1v1'?'1v1':'br';
-    send('match_queue',{protocol:BUILD,mode});
+    send('match_queue',{protocol:BUILD,mode,profile,name:G.accountName||'لاعب'});
   }
   function scheduleReconnect(){
     if(M.suspended||!Net.url||M.reconnectTimer)return;
@@ -34,7 +56,7 @@
   }
 
   Net.hello=function(){
-    send('hello',{build:BUILD,protocol:BUILD,name:G.accountName||'لاعب',profile:G.appearance,avatar:G.appearance&&G.appearance.avatar||null});
+    send('hello',{build:BUILD,protocol:BUILD,name:G.accountName||'لاعب',profile:currentProfile(),avatar:G.appearance&&G.appearance.avatar||null});
   };
   Net.connect=function(url){
     if(url)this.url=url;
@@ -93,14 +115,14 @@
     if(!e.alive){e.deathT=(e.deathT||0)+dt;e.group.rotation.z=Math.min(1.25,e.deathT*1.3);e.group.visible=e.deathT<8;}
     else e.group.rotation.z*=Math.max(0,1-dt*8);
   };
+  const oldGameStart=Net.onGameStart.bind(Net);
   Net.onGameStart=function(){
-    oldGameStart.call(this);
+    oldGameStart();
     this.inGame=true;M.inGame=true;
     if(M.active&&!M.ended)return;
     if(M.ended){send('match_ready',{});M.ready=true;return;}
     M.inGame=true;beginMatchmaking();
   };
-  const oldGameStart=Net.onGameStart.bind(Net);
   const oldDrop=Net.drop.bind(Net);
   Net.drop=function(){
     const was=M.active&&G.mode==='game';
@@ -199,6 +221,13 @@
     if(M.mode==='br')G.setBattleRoyaleStarted();
     text(roundStart?'بدأت الجولة الجديدة':'تم الاتصال بالمباراة — ابدأ اللعب');
   }
+  function syncSelfStats(state){
+    const s=state||{};
+    if(finite(s.hp))G.setHealth(s.hp);
+    G.setArmor({armor:toNumber(s.armor),helmet:toNumber(s.helmet),xarmor:toNumber(s.xarmor),medkits:toNumber(s.medkits)});
+    G.setMedkits(toNumber(s.medkits));
+    if(s.ammoByWeapon)G.applyAmmoMap(s.ammoByWeapon);
+  }
   function onMatchMessage(m){
     if(!m||typeof m.t!=='string')return false;
     if(m.t==='match_queue'){if(Date.now()-M.lastQueueToast>4000){text('جارٍ البحث عن لاعبين…');M.lastQueueToast=Date.now();}return true;}
@@ -213,13 +242,13 @@
     if(m.t==='match_snapshot'){
       if(m.matchId!==M.matchId)return true;
       const t=toNumber(m.serverTime,Date.now());
-      for(const p of (m.players||[])){if(!p||!p.id)continue;const q=Object.assign({},p,{serverTime:p.serverTime||t});M.roster.set(p.id,q);if(p.id!==M.selfId)upsertRemote(q);else setSelf(p,p);}
+      for(const p of (m.players||[])){if(!p||!p.id)continue;const q=Object.assign({},p,{serverTime:p.serverTime||t});M.roster.set(p.id,q);if(p.id!==M.selfId)upsertRemote(q);else syncSelfStats(p);}
       Net.syncRemotes();return true;
     }
     if(m.t==='player_state'){
       if(m.matchId!==M.matchId||!m.player)return true;
       const p=Object.assign({},m.player,{serverTime:m.serverTime||Date.now()});M.roster.set(p.id,p);
-      if(p.id===M.selfId)setSelf(p,p);else upsertRemote(p);
+      if(p.id===M.selfId)syncSelfStats(p);else upsertRemote(p);
       return true;
     }
     if(m.t==='shot_fx'){
@@ -247,7 +276,18 @@
     }
     if(m.t==='player_emote'){
       if(m.matchId!==M.matchId)return true;
-      const p=M.roster.get(m.playerId);if(p){p.emote=m.key||null;p.animation=p.emote?'emote':'idle';const e=Net.find(p.id);if(e){e.emote=p.emote;e.anim=p.animation;}}
+      const p=M.roster.get(m.playerId);
+      if(p){
+        p.emote=m.key||null;p.animation=p.emote?'emote':'idle';
+        const e=Net.find(p.id);
+        if(e){
+          e.emote=p.emote;e.anim=p.animation;
+          if(e.snapshots&&e.snapshots.length){
+            const last=e.snapshots[e.snapshots.length-1];
+            last.emote=p.emote;last.animation=p.animation;
+          }
+        }
+      }
       return true;
     }
     if(m.t==='match_phase'){if(m.matchId===M.matchId&&m.phase==='live'){G.setPenSide(null);text('انتهى وقت الاستعداد');}return true;}
