@@ -108,6 +108,7 @@
       if(!e.init||Math.hypot(dx,dy,dz)>2.5){p.set(target.x,target.y,target.z);e.init=true;}
       else{const k=1-Math.exp(-Math.max(0,dt)/0.06);p.x+=dx*k;p.y+=dy*k;p.z+=dz*k;}
       e.group.rotation.y=latest.yaw+Math.PI;e.group.visible=true;
+      if(e.rig&&e.rig.root)e.rig.root.visible=true;
       e.crouchK=latest.crouch?1:0;e.hp=latest.hp;e.armor=latest.armor;e.xarmor=!!latest.xarmor;
       e.anim=performance.now()<(e.shootUntil||0)?'shoot':(latest.animation||'idle');e.emote=latest.emote||null;
       SquadStage.animateRemote(e.rig,e.anim,e.emote,performance.now()/1000);if(e.tag&&e.tag.drawHealth)e.tag.drawHealth(e.hp,e.disconnected);
@@ -301,7 +302,7 @@
     if(m.t==='match_waiting'){text('تم تسجيل جاهزيتك؛ ننتظر بقية اللاعبين');return true;}
     if(m.t==='match_end'){
       if(m.matchId!==M.matchId)return true;
-      M.active=true;M.ended=true;M.reconnecting=false;Net.matchActive=true;G.setGameActive(false);G.stopDance();
+      M.active=true;M.ended=true;M.reconnecting=false;Net.matchActive=true;G.setGameActive(false);G.setPenSide(null);G.stopDance();
       const result=(m.results||[]).find(r=>r.id===M.selfId);
       if(result){G.applyMatchRewards(result);text(result.won?'فزت بالمباراة!':'انتهت المباراة');}
       G.endOverlay(true,result&&result.won);return true;

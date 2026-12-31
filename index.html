@@ -10743,10 +10743,11 @@ function twin(){
   const hide=o=>{ const t=o&&map.get(o); if(t)t.visible=false; };
   src.forEach(o=>{ if(o.parent===playerGroup&&!baseKids.has(o))hide(o); });      // car / bed / anything a dance attached
   [playerTapHitbox,winStarSprite,ssjHair,ssjFace,ssjAura,ssjCore,ssjGround,ssjSparks,ssjFx,ssjPillar].concat(ssjRings,ssjInRings,ssjDust.map(d=>d.m)).forEach(hide);   // transformation + tap helpers belong to my own character only
+  root.visible=true;
   root.position.set(0,0,0);root.rotation.set(0,0,0);
   const P=o=>map.get(o);
   const refs={hip:P(hip),torso:P(torso),head:P(head),aLu:P(armL.upperPivot),aLl:P(armL.lowerPivot),aRu:P(armR.upperPivot),aRl:P(armR.lowerPivot),lLu:P(legL.upperPivot),lLl:P(legL.lowerPivot),lRu:P(legR.upperPivot),lRl:P(legR.lowerPivot)};
-  for(const k of['hip','torso','head','lLu','lRu','aLu','aRu'])if(refs[k])refs[k].visible=true;   // a dance / first-person view may have hidden parts of my body
+  for(const k of['hip','torso','head','lLu','lLl','lRu','lRl','aLu','aLl','aRu','aRl'])if(refs[k])refs[k].visible=true;
   for(const k of['aLu','aLl','aRu','aRl','lLu','lLl','lRu','lRl']){ if(refs[k])refs[k].rotation.set(0,0,0); }
   if(refs.head)refs.head.position.y=HEAD_BASE_Y;
   root.traverse(o=>{ if(o.isMesh){ o.receiveShadow=true; o.castShadow=gfxLevel!=='weak'; } });
@@ -10987,7 +10988,17 @@ window.XFireMatchAPI={
   clearBullets(){for(const b of bullets)releaseBulletMesh(b.key,b.mesh);bullets.length=0;},
   removeBots(){for(let i=enemies.length-1;i>=0;i--)if(!enemies[i].remote){removeEnemy(enemies[i]);enemies.splice(i,1);}},
   setBattleRoyaleStarted(){brStarted=true;},
-  setPenSide(side,endsAt){pvpPenT=side?(Number.isFinite(Number(endsAt))?Math.max(0,(Number(endsAt)-Date.now())/1000):6):-1;},
+  setPenSide(side,endsAt){
+    if(!side){ endPen(); return; }
+    ensurePen();
+    if(penGroup) penGroup.visible = true;
+    pvpPenT = Number.isFinite(Number(endsAt)) ? Math.max(0, (Number(endsAt) - Date.now()) / 1000) : 6;
+    if(pvpPenT <= 0){ endPen(); return; }
+    const ps = document.getElementById('penShop');
+    if(ps) ps.style.display = 'block';
+    const sc = document.getElementById('penSec');
+    if(sc) sc.textContent = Math.max(1, Math.ceil(pvpPenT));
+  },
   setHealProgress(v){healT=Math.max(0,Math.min(MEDKIT_TIME,Number(v)||0));updateHealHud();},
   cancelHealLocal(){healT=-1;updateHealHud();},
   finishHeal(v){healT=-1;updateHealHud();flashHeal();showToast('🩹 تم العلاج +'+Math.round(Number(v)||0));},
