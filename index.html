@@ -9248,26 +9248,30 @@ const MM = {
     try{ playClick(); }catch(e){}
     this.tick();
   },
-  goLocal(){ this.local = true; this.found = 1; this.etaAt = Date.now() + 4000; if(this.sent && Net.connected) Net.send('mm_cancel'); this.sent = false; },
+  goLocal(){
+    if(Net.url) return; // online mode: never fall back to bots
+    this.local = true; this.found = 1; this.etaAt = Date.now() + 4000;
+    if(this.sent && Net.connected) Net.send('mm_cancel'); this.sent = false;
+  },
   tick(){
     if(!this.active) return;
     if(this.matched){ return; }
     const now = Date.now();
-    if(this.srv && !Net.connected){ this.srv = false; this.sent = false; this.t0 = now; }       // connection lost while searching
+    if(this.srv && !Net.connected){ this.srv = false; this.sent = false; this.t0 = now; }
     if(Net.connected && !this.sent && !this.local){
       this.sent = true; const ao = activeOutfit();
       Net.send('mm_join', { mode:this.key, name:accountName, avatar:appearance.avatar || null, outfit:ao ? ao.key : null });
     }
-    if(!this.srv && !this.local && (now - this.t0 > 4000 || (!Net.connected && Auth.netFails >= 1 && now - this.t0 > 800))) this.goLocal();                       // nobody answered: offline server / older server
-    if(this.local && now >= this.etaAt){ this.enter(null); return; }
+    if(this.local && !Net.url && now >= this.etaAt){ this.enter(null); return; }
     this.render();
   },
   render(){
     const t = document.getElementById('mmTitle'), sub = document.getElementById('mmSub'); if(!t || !sub) return;
-    const left = Math.max(0, Math.ceil((this.etaAt - Date.now())/1000));
-    if(this.local){ t.textContent = 'جارٍ تجهيز المباراة…'; sub.innerHTML = 'لا يوجد لاعبون متصلون — ستلعب ضد بوتات · <b>' + left + 'ث</b>'; return; }
-    t.textContent = 'جارٍ البحث عن لاعبين… (' + this.modeName() + ')';
-    sub.innerHTML = 'اللاعبون <b>' + this.found + '/' + this.need + '</b> · الوقت المتوقع <b>~' + left + 'ث</b>';
+    if(this.local){ const left = Math.max(0, Math.ceil((this.etaAt - Date.now())/1000)); t.textContent = 'جارٍ تجهيز المباراة…'; sub.innerHTML = 'بدون سيرفر · <b>' + left + 'ث</b>'; return; }
+    t.textContent = 'جارٍ البحث عن خصم حقيقي… (' + this.modeName() + ')';
+    sub.innerHTML = Net.connected
+      ? ('اللاعبون <b>' + this.found + '/' + this.need + '</b> · بانتظار لاعب حقيقي (بدون بوتات)')
+      : 'جارِ الاتصال بالسيرفر…';
   },
   onMsg(m){
     if(m.t === 'mm_update' && this.active && !this.matched && m.mode === this.key){

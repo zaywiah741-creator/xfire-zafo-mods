@@ -94,6 +94,52 @@ const tokens = new Map();        // token -> userName
 const queue1v1 = [];             // [clientId, ...]
 const queueBR = [];              // [clientId, ...]
 const matches = new Map();       // matchId -> match
+const mmQueues = new Map();      // modeKey ('1v1' | '1v1-ranked' | 'br') -> [clientId, ...]
+let nextMmRoom = 1;
+
+function getMmQueue(modeKey) {
+  let q = mmQueues.get(modeKey);
+  if (!q) { q = []; mmQueues.set(modeKey, q); }
+  // prune disconnected clients
+  for (let i = q.length - 1; i >= 0; i--) {
+    const c = clients.get(q[i]);
+    if (!c || c.closed) q.splice(i, 1);
+  }
+  return q;
+}
+function broadcastMmUpdate(modeKey) {
+  const q = getMmQueue(modeKey);
+  const need = modeKey.startsWith('1v1') ? 2 : 2;
+  const payload = { t: 'mm_update', mode: modeKey, found: q.length, need, eta: q.length >= need ? 1 : 10 };
+  for (const cid of q) {
+    const c = clients.get(cid);
+    if (c && !c.closed) sendTo(c, payload);
+  }
+}
+function tryMmMatch(modeKey) {
+  const q = getMmQueue(modeKey);
+  const need = 2;
+  if (q.length >= need) {
+    const pickedIds = q.splice(0, need);
+    const room = 'mm_' + modeKey + '_' + (nextMmRoom++);
+    const plist = pickedIds.map(cid => {
+      const c = clients.get(cid);
+      return { id: cid, name: (c && c.name) || 'Player', outfit: (c && c.profile && (c.profile.outfit || c.profile.o)) || null };
+    });
+    for (const cid of pickedIds) {
+      const c = clients.get(cid);
+      if (c && !c.closed) {
+        c.mmMode = null;
+        c.room = room;
+        sendTo(c, { t: 'mm_match', mode: modeKey, room, players: plist });
+      }
+    }
+    broadcastMmUpdate(modeKey);
+    console.log(`[MM] Matched ${room}: ${plist.map(p => p.name).join(' vs ')}`);
+  } else {
+    broadcastMmUpdate(modeKey);
+  }
+}
 
 function sendTo(c, obj) {
   if (!c || c.closed) return;
@@ -661,6 +707,26 @@ server.on('upgrade', (req, socket) => {
       } else if (t === 'who') {
         const list = [...clients.values()].filter(x => !x.closed).map(x => ({ name: x.name, avatar: x.avatar, look: x.profile }));
         sendTo(c, { t: 'who_res', list });
+      } else if (t === 'mm_join') {
+        const modeKey = String(msg.mode || '1v1');
+        if (msg.name) c.name = String(msg.name).slice(0, 18);
+        if (msg.outfit) applyProfile({ outfit: msg.outfit, o: msg.outfit });
+        if (c.mmMode && c.mmMode !== modeKey) {
+          const oldQ = getMmQueue(c.mmMode);
+          const oi = oldQ.indexOf(c.id); if (oi >= 0) oldQ.splice(oi, 1);
+          broadcastMmUpdate(c.mmMode);
+        }
+        c.mmMode = modeKey;
+        const q = getMmQueue(modeKey);
+        if (!q.includes(c.id)) q.push(c.id);
+        tryMmMatch(modeKey);
+      } else if (t === 'mm_cancel') {
+        if (c.mmMode) {
+          const oldQ = getMmQueue(c.mmMode);
+          const oi = oldQ.indexOf(c.id); if (oi >= 0) oldQ.splice(oi, 1);
+          broadcastMmUpdate(c.mmMode);
+          c.mmMode = null;
+        }
       } else if (t === 'ping') {
         sendTo(c, { t: 'pong', ts: msg.ts });
       } else if ((t === 'dm' || t === 'dm_ack' || t === 'dm_typing' || t === 'freq' || t === 'freq_ans' || t === 'sq_inv' || t === 'sq_ans' || t === 'sq_leave') && msg.to) {
