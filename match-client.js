@@ -109,9 +109,10 @@
       else{const k=1-Math.exp(-Math.max(0,dt)/0.06);p.x+=dx*k;p.y+=dy*k;p.z+=dz*k;}
       e.group.rotation.y=latest.yaw+Math.PI;e.group.visible=true;
       if(e.rig&&e.rig.root)e.rig.root.visible=true;
+      if(e.rig&&e.rig.setWeapon&&e.weapon)e.rig.setWeapon(e.weapon);
       e.crouchK=latest.crouch?1:0;e.hp=latest.hp;e.armor=latest.armor;e.xarmor=!!latest.xarmor;
       e.anim=performance.now()<(e.shootUntil||0)?'shoot':(latest.animation||'idle');e.emote=latest.emote||null;
-      SquadStage.animateRemote(e.rig,e.anim,e.emote,performance.now()/1000);if(e.tag&&e.tag.drawHealth)e.tag.drawHealth(e.hp,e.disconnected);
+      SquadStage.animateRemote(e.rig,e.anim,e.emote,performance.now()/1000,!!latest.crouch);if(e.tag&&e.tag.drawHealth)e.tag.drawHealth(e.hp,e.disconnected);
     }
     if(!e.alive){e.deathT=(e.deathT||0)+dt;e.group.rotation.z=Math.min(1.25,e.deathT*1.3);e.group.visible=e.deathT<8;}
     else e.group.rotation.z*=Math.max(0,1-dt*8);
@@ -190,6 +191,8 @@
       G.enemies.push(e);
     }
     e.name=p.name||e.name;e.developer=p.developer===true;e.alive=p.alive!==false;e.hp=toNumber(p.hp,200);e.armor=toNumber(p.armor,0);e.xarmor=!!p.xarmor;e.disconnected=!!p.disconnected;
+    if(p.weapon)e.weapon=p.weapon;
+    if(e.rig&&e.rig.setWeapon&&e.weapon)e.rig.setWeapon(e.weapon);
     if(e.tag&&e.tag.drawHealth)e.tag.drawHealth(e.hp,e.disconnected);
     if(finite(p.x)&&finite(p.y)&&finite(p.z))pushSnapshot(e,p);
     return e;
@@ -254,8 +257,10 @@
     }
     if(m.t==='shot_fx'){
       if(m.matchId!==M.matchId||m.shooterId===M.selfId)return true;
-      const dirs=Array.isArray(m.dirs)?m.dirs:[];for(const d of dirs)G.spawnRemoteBullet(m.origin,d,m.weapon);
-      const shooter=M.roster.get(m.shooterId);if(shooter){const e=upsertRemote(shooter);if(e){e.anim='shoot';e.shootUntil=performance.now()+260;}}
+      const dirs=Array.isArray(m.dirs)?m.dirs:[];
+      const maxDists=Array.isArray(m.maxDists)?m.maxDists:[];
+      dirs.forEach((d,i)=>G.spawnRemoteBullet(m.origin,d,m.weapon,maxDists[i]));
+      const shooter=M.roster.get(m.shooterId);if(shooter){const e=upsertRemote(shooter);if(e){e.weapon=m.weapon||e.weapon;e.anim='shoot';e.shootUntil=performance.now()+280;if(e.rig&&e.rig.setWeapon)e.rig.setWeapon(e.weapon);}}
       return true;
     }
     if(m.t==='hit_confirm'){

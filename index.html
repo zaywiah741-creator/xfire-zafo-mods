@@ -7717,6 +7717,7 @@ function acquireBulletMesh(key, factory){
 }
 function releaseBulletMesh(key, mesh){
   mesh.visible = false; if(mesh.parent) mesh.parent.remove(mesh);
+  if(key === '_remote_tracer') return;
   let pool = _bulletMeshPool.get(key); if(!pool){ pool = []; _bulletMeshPool.set(key, pool); }
   if(pool.length < 80) pool.push(mesh);
 }
@@ -10916,38 +10917,91 @@ Net.onMsg=function(m){
   try{scan(m);}catch(e){}
   return r;
 };
+function makeRemoteWeaponMeshes(){
+  const g=new THREE.Group();
+  const dark=new THREE.MeshBasicMaterial({color:0x22262e});
+  const wood=new THREE.MeshBasicMaterial({color:0x8a5229});
+  const silver=new THREE.MeshBasicMaterial({color:0xcad2dc});
+  const gold=new THREE.MeshBasicMaterial({color:0xf5b942});
+  const purple=new THREE.MeshBasicMaterial({color:0xb36bff});
+  const red=new THREE.MeshBasicMaterial({color:0xff3b5c});
+  const box=(w,h,d,m,x,y,z)=>{const k=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);k.position.set(x,y,z);return k;};
+  const guns={};
+  const ak=new THREE.Group();
+  ak.add(box(0.09,0.12,0.52,dark,0,0,0.22),box(0.08,0.10,0.26,wood,0,-0.02,-0.12),box(0.05,0.20,0.08,dark,0,-0.14,0.14),box(0.04,0.04,0.26,silver,0,0.02,0.54));
+  guns.ak=ak; g.add(ak);
+  const deagle=new THREE.Group();
+  deagle.add(box(0.07,0.10,0.28,silver,0,0.02,0.14),box(0.06,0.14,0.08,gold,0,-0.08,0.02));
+  guns.deagle=deagle; g.add(deagle);
+  const shotgun=new THREE.Group();
+  shotgun.add(box(0.11,0.11,0.68,dark,0,0.01,0.28),box(0.09,0.10,0.24,wood,0,-0.02,-0.12),box(0.10,0.08,0.18,wood,0,-0.04,0.28));
+  guns.shotgun=shotgun; g.add(shotgun);
+  const digo=new THREE.Group();
+  digo.add(box(0.08,0.10,0.88,dark,0,0.01,0.34),box(0.07,0.07,0.22,purple,0,0.10,0.18),box(0.05,0.05,0.28,purple,0,0.02,0.82));
+  guns.digo=digo; g.add(digo);
+  const xto=new THREE.Group();
+  xto.add(box(0.09,0.12,0.62,dark,0,0,0.24),box(0.06,0.06,0.34,red,0,0.02,0.58),box(0.06,0.20,0.08,red,0,-0.13,0.14));
+  guns.xto=xto; g.add(xto);
+  g.position.set(0,-0.28,0.12);
+  g.rotation.x=Math.PI*0.5;
+  const setWeapon=key=>{
+    const k=guns[key]?key:'ak';
+    for(const n in guns)guns[n].visible=(n===k);
+  };
+  setWeapon('ak');
+  return{group:g,setWeapon};
+}
 function buildRemoteRig(profile){
   const a=profile&&profile.appearance&&typeof profile.appearance==='object'?profile.appearance:(profile||{});
   const look=Core.clean({g:a.gender||a.g,h:a.hair||a.h,m:a.mask||a.m,t:a.top||a.t,b:a.bottom||a.b,o:a.outfit||a.o});
-  return buildRig(look||Core.clean({}));
+  const rig=buildRig(look||Core.clean({}));
+  if(rig&&rig.refs&&rig.refs.aRl){
+    const w=makeRemoteWeaponMeshes();
+    rig.refs.aRl.add(w.group);
+    rig.weaponGroup=w.group;
+    rig.setWeapon=w.setWeapon;
+  }
+  return rig;
 }
-function animateRemote(rig,animation,emote,t){
+function animateRemote(rig,animation,emote,t,crouch){
   if(!rig||!rig.refs)return;
   const r=rig.refs,p={refs:r,phase:0},time=Number.isFinite(t)?t:S.clock;
   pose(p,time);
-  const swing=Math.sin(time*9),wave=Math.sin(time*5);
-  rig.root.position.y=0;
+  const swing=Math.sin(time*10),wave=Math.sin(time*6);
+  rig.root.position.y=crouch?-0.35:0;
+  if(rig.weaponGroup)rig.weaponGroup.visible=!emote;
   if(animation==='run'){
-    r.lLu.rotation.x=swing*0.65;r.lLl.rotation.x=Math.max(0,-swing)*0.55;
-    r.lRu.rotation.x=-swing*0.65;r.lRl.rotation.x=Math.max(0,swing)*0.55;
-    r.aLu.rotation.x=-swing*0.42;r.aRu.rotation.x=swing*0.42;
+    r.torso.rotation.x=0.14;
+    r.lLu.rotation.x=swing*0.78;r.lLl.rotation.x=Math.max(0,-swing)*0.65;
+    r.lRu.rotation.x=-swing*0.78;r.lRl.rotation.x=Math.max(0,swing)*0.65;
+    r.aLu.rotation.x=-swing*0.52;r.aRu.rotation.x=-0.95+swing*0.18;
+    rig.root.position.y+=(Math.abs(swing)*0.06);
   }else if(animation==='jump'){
-    rig.root.position.y=0.14+Math.abs(Math.sin(time*5))*0.12;
-    r.aLu.rotation.x=-1.05;r.aRu.rotation.x=-1.05;r.lLu.rotation.x=-0.2;r.lRu.rotation.x=0.2;
+    rig.root.position.y=0.22+Math.abs(Math.sin(time*6))*0.14;
+    r.aLu.rotation.x=-1.15;r.aRu.rotation.x=-1.15;r.lLu.rotation.x=-0.35;r.lRu.rotation.x=0.28;r.lLl.rotation.x=0.55;r.lRl.rotation.x=0.45;
   }else if(animation==='shoot'){
-    r.aRu.rotation.x=-1.05;r.aRu.rotation.z=-0.12;r.aRl.rotation.x=-0.15;
-    r.aLu.rotation.x=-0.86;r.aLu.rotation.z=0.1;r.aLl.rotation.x=-0.1;
+    const kick=Math.sin(time*28)*0.09;
+    r.aRu.rotation.x=-1.45+kick;r.aRu.rotation.z=-0.06;r.aRl.rotation.x=-0.12;
+    r.aLu.rotation.x=-1.15+kick*0.6;r.aLu.rotation.z=0.28;r.aLl.rotation.x=-0.28;
+  }else{
+    // Idle combat hold with visible gun forward
+    r.aRu.rotation.x=-1.05;r.aRl.rotation.x=-0.18;
+    r.aLu.rotation.x=-0.55;r.aLl.rotation.x=-0.25;
+  }
+  if(crouch&&!emote){
+    r.lLu.rotation.x=-0.75;r.lLl.rotation.x=1.1;r.lRu.rotation.x=-0.75;r.lRl.rotation.x=1.1;
   }
   if(emote){
-    r.torso.rotation.y=Math.sin(time*7)*0.38;
-    if(emote==='sleep'){r.torso.rotation.z=0.62;r.head.rotation.z=-0.22;r.aLu.rotation.x=-0.25;r.aRu.rotation.x=-0.25;}
-    else if(emote==='swim'){r.aLu.rotation.x=wave*0.9-0.4;r.aRu.rotation.x=-wave*0.9-0.4;r.lLu.rotation.x=-wave*0.45;r.lRu.rotation.x=wave*0.45;}
-    else if(emote==='ninja'||emote==='sword'){r.aLu.rotation.x=-1.15+wave*0.25;r.aRu.rotation.x=-1.1-wave*0.25;r.aRu.rotation.z=-0.38;}
-    else if(emote==='laugh'){r.head.rotation.x=0.18+Math.abs(wave)*0.18;r.torso.rotation.x=-0.1+Math.abs(wave)*0.1;}
-    else if(emote==='car'){r.aLu.rotation.x=-0.75;r.aRu.rotation.x=-0.75;r.aLu.rotation.z=0.3;r.aRu.rotation.z=-0.3;rig.root.position.y=Math.abs(wave)*0.08;}
-    else if(emote==='flex'||emote==='winpose'||emote==='stars'||emote==='ssj'||emote==='robo'||emote==='ssjoff'){r.aLu.rotation.x=-2.35+wave*0.12;r.aRu.rotation.x=-2.35-wave*0.12;r.aLu.rotation.z=0.48;r.aRu.rotation.z=-0.48;}
-    else {r.aLu.rotation.x=-1.3+wave*0.35;r.aRu.rotation.x=-1.3-wave*0.35;}
-  }else r.torso.rotation.y*=0.2;
+    r.torso.rotation.y=Math.sin(time*7)*0.48;
+    rig.root.position.y=Math.abs(Math.sin(time*7))*0.14;
+    if(emote==='sleep'){r.torso.rotation.z=0.72;r.head.rotation.z=-0.28;r.aLu.rotation.x=-0.25;r.aRu.rotation.x=-0.25;}
+    else if(emote==='swim'){r.aLu.rotation.x=wave*1.0-0.5;r.aRu.rotation.x=-wave*1.0-0.5;r.lLu.rotation.x=-wave*0.55;r.lRu.rotation.x=wave*0.55;}
+    else if(emote==='ninja'||emote==='sword'){r.aLu.rotation.x=-1.3+wave*0.35;r.aRu.rotation.x=-1.2-wave*0.35;r.aRu.rotation.z=-0.42;}
+    else if(emote==='laugh'){r.head.rotation.x=0.22+Math.abs(wave)*0.24;r.torso.rotation.x=-0.15+Math.abs(wave)*0.16;}
+    else if(emote==='car'){r.aLu.rotation.x=-0.85;r.aRu.rotation.x=-0.85;r.aLu.rotation.z=0.35;r.aRu.rotation.z=-0.35;rig.root.position.y=Math.abs(wave)*0.1;}
+    else if(emote==='flex'||emote==='winpose'||emote==='stars'||emote==='ssj'||emote==='robo'||emote==='ssjoff'){r.aLu.rotation.x=-2.5+wave*0.18;r.aRu.rotation.x=-2.5-wave*0.18;r.aLu.rotation.z=0.52;r.aRu.rotation.z=-0.52;}
+    else {r.aLu.rotation.x=-1.6+wave*0.5;r.aRu.rotation.x=-1.6-wave*0.5;r.lLu.rotation.x=wave*0.35;r.lRu.rotation.x=-wave*0.35;}
+  }else r.torso.rotation.y*=0.15;
 }
 return{update,Core,S,myLook,setLook,reconcile,buildRemoteRig,animateRemote,_state:S};
 })();
@@ -10975,14 +11029,30 @@ window.XFireMatchAPI={
   applyAmmoMap(map){if(!map||typeof map!=='object')return;for(let i=0;i<WEAPONS.length;i++){const v=map[WEAPONS[i].key];if(Number.isFinite(Number(v)))weaponAmmo[i]=Math.max(0,Math.min(WEAPONS[i].mag,Math.trunc(Number(v))));}updateWeaponBoxUI();},
   selectNetworkWeapon(key,ammo){const i=WEAPONS.findIndex(w=>w.key===key);if(i<0)return;currentWeaponIdx=i;unarmed=false;if(Number.isFinite(Number(ammo)))weaponAmmo[i]=Math.max(0,Math.min(WEAPONS[i].mag,Math.trunc(Number(ammo))));updateWeaponBoxUI();},
   getShotOrigin(dir){const o=new THREE.Vector3();camera.getWorldPosition(o);return o.addScaledVector(dir,0.6);},
-  spawnRemoteBullet(origin,dir,key){
+  spawnRemoteBullet(origin,dir,key,maxDist){
     if(!origin||!dir||!activeGameScene)return;
     const w=WEAPONS.find(x=>x.key===key)||WEAPONS[0],d=new THREE.Vector3(Number(dir.x),Number(dir.y),Number(dir.z));
     if(!Number.isFinite(d.lengthSq())||d.lengthSq()<0.1)return;d.normalize();
     const p=new THREE.Vector3(Number(origin.x),Number(origin.y),Number(origin.z));
-    const sk=BULLET_STYLE[w.key]?w.key:'ak',factory=bulletFactories[sk]||(bulletFactories[sk]=makeBulletFactory(BULLET_STYLE[sk]));
-    const mesh=acquireBulletMesh(sk,factory);mesh.position.copy(p);mesh.quaternion.setFromUnitVectors(_bulletUp,d);activeGameScene.add(mesh);
-    bullets.push({mesh,dir:d,pos:p.clone(),life:3.5,weapon:w,key:sk,speed:w.speed||BULLET_SPEED,remoteVisual:true});
+    // High-visibility glowing enemy tracer streak so players can clearly spot & dodge incoming shots!
+    const grp=new THREE.Group();
+    const outerColor=key==='digo'?0xc084fc:(key==='xto'?0xff2a55:0xff5a1f);
+    const outer=new THREE.Mesh(
+      new THREE.CylinderGeometry(0.085,0.045,2.4,6),
+      new THREE.MeshBasicMaterial({color:outerColor,transparent:true,opacity:0.85,fog:false})
+    );
+    const core=new THREE.Mesh(
+      new THREE.CylinderGeometry(0.038,0.025,1.8,6),
+      new THREE.MeshBasicMaterial({color:0xfff5b8,fog:false})
+    );
+    grp.add(outer,core);
+    grp.position.copy(p);
+    grp.quaternion.setFromUnitVectors(_bulletUp,d);
+    activeGameScene.add(grp);
+    const speed=w.speed||BULLET_SPEED;
+    const clip=Number.isFinite(Number(maxDist))&&Number(maxDist)>0?Number(maxDist):80;
+    const life=Math.max(0.04,Math.min(3.0,clip/speed));
+    bullets.push({mesh:grp,dir:d,pos:p.clone(),life,weapon:w,key:'_remote_tracer',speed,remoteVisual:true});
   },
   showHit(dmg,head,point){if(point&&[point.x,point.y,point.z].every(Number.isFinite))showDamageNumber(new THREE.Vector3(point.x,point.y,point.z),dmg,head,false);else showToast((head?'إصابة رأس: ':'إصابة: ')+Math.round(dmg));},
   clearBullets(){for(const b of bullets)releaseBulletMesh(b.key,b.mesh);bullets.length=0;},

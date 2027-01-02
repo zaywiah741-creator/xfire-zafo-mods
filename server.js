@@ -374,6 +374,75 @@ function calcDamage(w, dist, head, target) {
   return Math.max(1, Math.round(base));
 }
 
+// Exact oriented cover wall boxes from index.html (pvpObstacles)
+const PVP_WALLS = [
+  { x:0,   z:0,   w:2.6, h:1.6, d:0.5, rotY:0.4  },
+  { x:8,   z:5,   w:3.0, h:1.8, d:0.5, rotY:0.3  },
+  { x:-8,  z:-5,  w:3.0, h:1.8, d:0.5, rotY:-0.3 },
+  { x:-9,  z:7,   w:2.4, h:1.6, d:0.5, rotY:0.9  },
+  { x:9,   z:-7,  w:2.4, h:1.6, d:0.5, rotY:0.9  },
+  { x:0,   z:12,  w:4.0, h:1.8, d:0.5, rotY:0    },
+  { x:0,   z:-12, w:4.0, h:1.8, d:0.5, rotY:0    },
+  { x:13,  z:0,   w:0.5, h:1.8, d:4.0, rotY:0    },
+  { x:-13, z:0,   w:0.5, h:1.8, d:4.0, rotY:0    },
+  { x:5,   z:-3,  w:2.0, h:1.6, d:0.5, rotY:1.1  },
+  { x:-5,  z:3,   w:2.0, h:1.6, d:0.5, rotY:1.1  },
+  { x:4,   z:9,   w:2.2, h:1.6, d:0.5, rotY:-0.6 },
+  { x:-4,  z:-9,  w:2.2, h:1.6, d:0.5, rotY:-0.6 },
+];
+
+function rayHitOBB(origin, dir, box) {
+  const c = Math.cos(box.rotY), s = Math.sin(box.rotY);
+  // Translate origin into box-local space and rotate by -rotY
+  const ox0 = origin.x - box.x, oz0 = origin.z - box.z;
+  const ox =  ox0 * c - oz0 * s;
+  const oy =  origin.y - box.h * 0.5;
+  const oz =  ox0 * s + oz0 * c;
+  const dx =  dir.x * c - dir.z * s;
+  const dy =  dir.y;
+  const dz =  dir.x * s + dir.z * c;
+
+  const hx = box.w * 0.5, hy = box.h * 0.5, hz = box.d * 0.5;
+  let tmin = -Infinity, tmax = Infinity;
+
+  const slab = (o, d, h) => {
+    if (Math.abs(d) < 1e-8) return (o >= -h && o <= h);
+    let t1 = (-h - o) / d, t2 = (h - o) / d;
+    if (t1 > t2) { const tmp = t1; t1 = t2; t2 = tmp; }
+    if (t1 > tmin) tmin = t1;
+    if (t2 < tmax) tmax = t2;
+    return tmin <= tmax;
+  };
+  if (!slab(ox, dx, hx) || !slab(oy, dy, hy) || !slab(oz, dz, hz)) return null;
+  if (tmax < 0) return null;
+  return tmin >= 0 ? tmin : tmax;
+}
+
+function getArenaWallHitDist(origin, dir, mode) {
+  const len = Math.hypot(dir.x, dir.y, dir.z);
+  if (!len || !Number.isFinite(len)) return 180;
+  const u = { x: dir.x / len, y: dir.y / len, z: dir.z / len };
+  let minDist = 180;
+  // Floor hit
+  if (u.y < -1e-6 && origin.y > 0) {
+    const tf = -origin.y / u.y;
+    if (tf > 0 && tf < minDist) minDist = tf;
+  }
+  if (mode === '1v1') {
+    // 4 outer room walls
+    if (u.x > 1e-6) { const t = (PVP_R - origin.x) / u.x; if (t > 0 && t < minDist) minDist = t; }
+    if (u.x < -1e-6) { const t = (-PVP_R - origin.x) / u.x; if (t > 0 && t < minDist) minDist = t; }
+    if (u.z > 1e-6) { const t = (PVP_R - origin.z) / u.z; if (t > 0 && t < minDist) minDist = t; }
+    if (u.z < -1e-6) { const t = (-PVP_R - origin.z) / u.z; if (t > 0 && t < minDist) minDist = t; }
+    // All 13 cover walls
+    for (let i = 0; i < PVP_WALLS.length; i++) {
+      const t = rayHitOBB(origin, u, PVP_WALLS[i]);
+      if (t !== null && t > 0.01 && t < minDist) minDist = t;
+    }
+  }
+  return minDist;
+}
+
 function handleShot(c, m, msg) {
   const shooter = m.players.get(c.id);
   if (!shooter || !shooter.alive) return;
@@ -392,17 +461,18 @@ function handleShot(c, m, msg) {
   const origin = msg.origin || { x: shooter.x, y: shooter.y + 1.5, z: shooter.z };
   const dirs = Array.isArray(msg.dirs) ? msg.dirs.slice(0, 12) : [];
 
-  // Broadcast bullet tracer FX to other players
-  broadcastMatch(m, { t: 'shot_fx', matchId: m.id, shooterId: shooter.id, weapon: wKey, origin, dirs });
-
   const hits = [];
+  const maxDists = [];
   for (const dir of dirs) {
+    const wallDist = getArenaWallHitDist(origin, dir, m.mode);
     let best = null, bestTarget = null;
     for (const target of m.players.values()) {
       if (target.id === shooter.id || !target.alive) continue;
       const h = rayHitPlayer(origin, dir, target);
-      if (h && (!best || h.dist < best.dist)) { best = h; bestTarget = target; }
+      // Bullet must hit the player STRICTLY BEFORE any wall!
+      if (h && h.dist < wallDist && (!best || h.dist < best.dist)) { best = h; bestTarget = target; }
     }
+    maxDists.push(+(best ? best.dist : wallDist).toFixed(2));
     if (best && bestTarget) {
       let dmg = calcDamage(w, best.dist, best.head, bestTarget);
       bestTarget.hp = Math.max(0, bestTarget.hp - dmg);
@@ -425,6 +495,8 @@ function handleShot(c, m, msg) {
     }
   }
 
+  // Broadcast bullet tracer FX with wall-clipped maxDists so enemy bullets visibly stop at walls!
+  broadcastMatch(m, { t: 'shot_fx', matchId: m.id, shooterId: shooter.id, weapon: wKey, origin, dirs, maxDists });
   sendTo(c, { t: 'hit_confirm', matchId: m.id, ammo: shooter.ammoByWeapon[wKey], hp: shooter.hp, hits });
 }
 
